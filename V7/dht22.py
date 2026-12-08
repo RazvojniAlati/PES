@@ -12,7 +12,7 @@ TOPIC = "uredjaj/senzor/podaci"
 PUBLISH_INTERVAL = 2.0  
 
 
-dht_device = adafruit_dht.DHT22(board.D4)
+dht_device = adafruit_dht.DHT11(board.D17, use_pulseio=False)
 
 
 def on_connect(client, userdata, flags, rc):

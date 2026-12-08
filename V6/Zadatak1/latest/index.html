@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="sr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem sa više senzora - Temperatura i Vlažnost</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            color: #333;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            color: #2c3e50;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h2>Praćenje Temperature i Vlažnosti u Realnom Vremenu</h2>
+        <canvas id="sensorChart"></canvas>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('sensorChart').getContext('2d');
+
+        const sensorChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'Temperatura (°C)',
+                        data: [],
+                        borderColor: '#3498db',
+                        backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.3,
+                        yAxisID: 'y',
+                    },
+                    {
+                        label: 'Vlažnost (%)',
+                        data: [],
+                        borderColor: '#2ecc71',
+                        backgroundColor: 'rgba(46, 204, 113, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.3,
+                        yAxisID: 'y1',
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        type: 'linear',
+                        display: true,
+                        position: 'left',
+                        title: { display: true, text: 'Temperatura (°C)' }
+                    },
+                    y1: {
+                        type: 'linear',
+                        display: true,
+                        position: 'right',
+                        title: { display: true, text: 'Vlažnost (%)' },
+                        grid: { drawOnChartArea: false },
+                    }
+                }
+            }
+        });
+
+        let lastTimestamp = "";
+
+
+        async function initChart() {
+            try {
+                const response = await fetch('/data');
+                const data = await response.json();
+
+                if (data.timestamps && data.timestamps.length > 0) {
+                    sensorChart.data.labels = data.timestamps;
+                    sensorChart.data.datasets[0].data = data.temperatures;
+                    sensorChart.data.datasets[1].data = data.humidities;
+                    lastTimestamp = data.timestamps[data.timestamps.length - 1];
+                    sensorChart.update();
+                }
+            } catch (error) {
+                console.error('Greška pri inicijalnom učitavanju:', error);
+            }
+        }
+
+
+        async function fetchLatestData() {
+            try {
+                const response = await fetch('/latest');
+                const data = await response.json();
+
+
+                if (data.timestamp && data.timestamp !== lastTimestamp) {
+                    lastTimestamp = data.timestamp;
+
+
+                    sensorChart.data.labels.push(data.timestamp);
+                    sensorChart.data.datasets[0].data.push(data.temperatura);
+                    sensorChart.data.datasets[1].data.push(data.vlaznost);
+
+
+                    if (sensorChart.data.labels.length > 20) {
+                        sensorChart.data.labels.shift();
+                        sensorChart.data.datasets[0].data.shift();
+                        sensorChart.data.datasets[1].data.shift();
+                    }
+
+
+                    sensorChart.update('none');
+                }
+            } catch (error) {
+                console.error('Greška pri preuzimanju novog podatka:', error);
+            }
+        }
+
+
+        initChart();
+
+
+        setInterval(fetchLatestData, 2000);
+    </script>
+
+</body>
+
+</html>

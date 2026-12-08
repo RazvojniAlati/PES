@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="sr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem sa detekcijom alarma</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            color: #333;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        #alarmBanner {
+            display: none;
+            background-color: #e74c3c;
+            color: white;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            font-weight: bold;
+            font-size: 16px;
+            box-shadow: 0px 2px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        h2 {
+            color: #2c3e50;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h2>Praćenje Senzora sa Sistemom Upozorenja</h2>
+
+        <div id="alarmBanner">
+            UPOZORENJE: Temperatura je prešla dozvoljeni prag od 28°C!
+        </div>
+
+        <canvas id="sensorChart"></canvas>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('sensorChart').getContext('2d');
+
+        const sensorChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'Temperatura (°C)',
+                        data: [],
+                        borderColor: '#3498db',
+                        backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.3,
+                        yAxisID: 'y',
+                    },
+                    {
+                        label: 'Vlažnost (%)',
+                        data: [],
+                        borderColor: '#2ecc71',
+                        backgroundColor: 'rgba(46, 204, 113, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.3,
+                        yAxisID: 'y1',
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: { type: 'linear', display: true, position: 'left', title: { display: true, text: 'Temperatura (°C)' } },
+                    y1: { type: 'linear', display: true, position: 'right', title: { display: true, text: 'Vlažnost (%)' }, grid: { drawOnChartArea: false } }
+                }
+            }
+        });
+
+        let lastTimestamp = "";
+
+        async function initChart() {
+            try {
+                const response = await fetch('/data');
+                const data = await response.json();
+                if (data.timestamps && data.timestamps.length > 0) {
+                    sensorChart.data.labels = data.timestamps;
+                    sensorChart.data.datasets[0].data = data.temperatures;
+                    sensorChart.data.datasets[1].data = data.humidities;
+                    lastTimestamp = data.timestamps[data.timestamps.length - 1];
+                    sensorChart.update();
+                }
+            } catch (error) {
+                console.error('Greska pri inicijalizaciji:', error);
+            }
+        }
+
+        async function fetchLatestData() {
+            try {
+                const response = await fetch('/latest');
+                const data = await response.json();
+
+                if (data.timestamp && data.timestamp !== lastTimestamp) {
+                    lastTimestamp = data.timestamp;
+
+                    sensorChart.data.labels.push(data.timestamp);
+                    sensorChart.data.datasets[0].data.push(data.temperatura);
+                    sensorChart.data.datasets[1].data.push(data.vlaznost);
+
+                    if (sensorChart.data.labels.length > 20) {
+                        sensorChart.data.labels.shift();
+                        sensorChart.data.datasets[0].data.shift();
+                        sensorChart.data.datasets[1].data.shift();
+                    }
+
+                    sensorChart.update('none');
+
+                    const banner = document.getElementById('alarmBanner');
+                    if (data.alarm) {
+                        banner.style.display = 'block';
+                    } else {
+                        banner.style.display = 'none';
+                    }
+                }
+            } catch (error) {
+                console.error('Greska pri proveri novih podataka:', error);
+            }
+        }
+
+        initChart();
+        setInterval(fetchLatestData, 2000);
+    </script>
+
+</body>
+
+</html>

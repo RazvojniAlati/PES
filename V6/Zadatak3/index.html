@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="sr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem sa statistikom i kontrolom prikaza</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            color: #333;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .stats-container {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: #ecf0f1;
+            padding: 10px 20px;
+            border-radius: 6px;
+            flex: 1;
+            margin: 0 5px;
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        .stat-card h4 {
+            margin: 0 0 5px 0;
+            color: #7f8c8d;
+            font-size: 13px;
+        }
+
+        .stat-card span {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .controls {
+            margin-bottom: 15px;
+            text-align: right;
+        }
+
+        select {
+            padding: 5px 10px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+            font-size: 14px;
+        }
+
+        h2 {
+            color: #2c3e50;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h2>Praćenje Senzora sa Statistikom</h2>
+
+
+        <div class="stats-container">
+            <div class="stat-card">
+                <h4>Min Temperatura</h4>
+                <span id="minTemp">--</span>°C
+            </div>
+            <div class="stat-card">
+                <h4>Max Temperatura</h4>
+                <span id="maxTemp">--</span>°C
+            </div>
+            <div class="stat-card">
+                <h4>Prosek Temperatura</h4>
+                <span id="avgTemp">--</span>°C
+            </div>
+        </div>
+
+
+        <div class="controls">
+            <label for="pointLimit">Prikaži tačaka: </label>
+            <select id="pointLimit" onchange="fetchData()">
+                <option value="10">10 merenja</option>
+                <option value="20" selected>20 merenja</option>
+                <option value="50">50 merenja</option>
+                <option value="100">100 merenja</option>
+            </select>
+        </div>
+
+        <canvas id="sensorChart"></canvas>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('sensorChart').getContext('2d');
+
+        const sensorChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'Temperatura (°C)',
+                        data: [],
+                        borderColor: '#3498db',
+                        backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.3,
+                        yAxisID: 'y',
+                    },
+                    {
+                        label: 'Vlažnost (%)',
+                        data: [],
+                        borderColor: '#2ecc71',
+                        backgroundColor: 'rgba(46, 204, 113, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.3,
+                        yAxisID: 'y1',
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: { type: 'linear', display: true, position: 'left', title: { display: true, text: 'Temperatura (°C)' } },
+                    y1: { type: 'linear', display: true, position: 'right', title: { display: true, text: 'Vlažnost (%)' }, grid: { drawOnChartArea: false } }
+                }
+            }
+        });
+
+
+        async function fetchData() {
+            const limit = document.getElementById('pointLimit').value;
+            try {
+                const response = await fetch(`/data?limit=${limit}`);
+                const data = await response.json();
+
+                if (data.timestamps) {
+
+                    sensorChart.data.labels = data.timestamps;
+                    sensorChart.data.datasets[0].data = data.temperatures;
+                    sensorChart.data.datasets[1].data = data.humidities;
+                    sensorChart.update();
+
+
+                    document.getElementById('minTemp').innerText = data.min_temp;
+                    document.getElementById('maxTemp').innerText = data.max_temp;
+                    document.getElementById('avgTemp').innerText = data.avg_temp;
+                }
+            } catch (error) {
+                console.error('Greska pri preuzimanju podataka:', error);
+            }
+        }
+
+
+        fetchData();
+
+
+        setInterval(fetchData, 3000);
+    </script>
+
+</body>
+
+</html>
